@@ -73,6 +73,30 @@ jobs:
       - name: Flutter Pub Get
         run: flutter pub get
 
+      - name: Patch android_file_picker AGP 9 compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PYTHON'
+          from pathlib import Path
+          root = Path.home() / ".pub-cache/hosted/pub.dev"
+          files = list(root.glob("android_file_picker-*/android/build.gradle.kts"))
+          if not files:
+              raise SystemExit("ERROR: android_file_picker Gradle file not found")
+          old = "import com.android.build.gradle.LibraryExtension"
+          new = "import com.android.build.api.dsl.LibraryExtension"
+          changed = False
+          for f in files:
+              text = f.read_text()
+              if old in text:
+                  f.write_text(text.replace(old, new))
+                  changed = True
+                  print("PATCHED:", f)
+              elif new in text:
+                  print("ALREADY COMPATIBLE:", f)
+          if not changed and not any(new in f.read_text() for f in files):
+              raise SystemExit("ERROR: Expected LibraryExtension import not found")
+          PYTHON
       - name: Patch legacy Tesseract Gradle repository
         shell: bash
         run: |
