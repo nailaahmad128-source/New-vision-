@@ -74,31 +74,52 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          CONFIG=".dart_tool/package_config.json"
-          test -f "$CONFIG" || { echo "::error::Package config not found"; exit 1; }
-
-          TESSERACT_GRADLE="$(python3 - <<'PYCONFIG'
+          python3 - <<'PYCONFIG'
           import json
           from pathlib import Path
-          config = json.loads(Path(".dart_tool/package_config.json").read_text())
-          package = next((p for p in config["packages"] if p["name"] == "flutter_tesseract_ocr"), None)
-          if not package:
-              raise SystemExit("flutter_tesseract_ocr package not found")
-          root = (Path(".dart_tool") / package["rootUri"]).resolve()
-          android = root / "android"
-          for name in ("build.gradle", "build.gradle.kts"):
-              candidate = android / name
-              if candidate.is_file():
-                  print(candidate)
-                  break
-          else:
-              raise SystemExit("Tesseract Android Gradle file not found")
-          PYCONFIG
-          )"
+          from urllib.parse import urljoin, urlparse, unquote
 
-          echo "Patching: $TESSERACT_GRADLE"
-          sed -i 's/jcenter()/mavenCentral()/g' "$TESSERACT_GRADLE"
-          echo "Tesseract Gradle repository check completed."
+          config_file = Path(".dart_tool/package_config.json").resolve()
+          if not config_file.is_file():
+              raise SystemExit("Package config not found")
+
+          config = json.loads(config_file.read_text())
+          package = next(
+              (x for x in config["packages"]
+               if x["name"] == "flutter_tesseract_ocr"), None
+          )
+          if package is None:
+              raise SystemExit("Tesseract package not found")
+
+          resolved = urlparse(
+              urljoin(config_file.as_uri(), package["rootUri"])
+          )
+          if resolved.scheme != "file":
+              raise SystemExit("Unexpected package URI: " + resolved.geturl())
+
+          root = Path(unquote(resolved.path))
+          android = root / "android"
+          candidates = [
+              android / "build.gradle",
+              android / "build.gradle.kts"
+          ]
+
+          gradle = next((x for x in candidates if x.is_file()), None)
+          if gradle is None:
+              print("Package root:", root)
+              print("Android directory contents:",
+                    list(android.iterdir()) if android.is_dir() else "missing")
+              raise SystemExit("Tesseract Gradle file not found")
+
+          print("Found Tesseract Gradle file:", gradle)
+          content = gradle.read_text()
+          updated = content.replace("jcenter()", "mavenCentral()")
+          if updated != content:
+              gradle.write_text(updated)
+              print("Legacy repository updated.")
+          else:
+              print("No jcenter() entry; no patch needed.")
+          PYCONFIG
 
       - name: Flutter Analyze
         continue-on-error: true
