@@ -97,6 +97,30 @@ jobs:
           if not changed and not any(new in f.read_text() for f in files):
               raise SystemExit("ERROR: Expected LibraryExtension import not found")
           PYTHON
+      - name: Patch flutter_tts AGP 9 built-in Kotlin compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import re
+          root = Path.home() / ".pub-cache/hosted/pub.dev"
+          files = list(root.glob("flutter_tts-*/android/build.gradle")) + list(root.glob("flutter_tts-*/android/build.gradle.kts"))
+          if not files:
+              raise SystemExit("ERROR: flutter_tts Gradle file not found")
+          pattern = re.compile(r"""^\s*(?:apply\s+plugin\s*:\s*['"](?:kotlin-android|org\.jetbrains\.kotlin\.android)['"]|id\s*\(?\s*['"](?:kotlin-android|org\.jetbrains\.kotlin\.android)['"]\s*\)?)\s*;?\s*$""")
+          for f in files:
+              lines = f.read_text().splitlines(keepends=True)
+              kept = [line for line in lines if not pattern.match(line.rstrip("\\r\\n"))]
+              removed = len(lines) - len(kept)
+              if removed:
+                  f.write_text("".join(kept))
+                  print("PATCHED:", f, "removed plugin lines:", removed)
+              else:
+                  print("No matching legacy plugin line:", f)
+                  if any("kotlin-android" in line or "org.jetbrains.kotlin.android" in line for line in lines):
+                      raise SystemExit("STOP: Unmatched Kotlin plugin reference; inspect file.")
+          PYTHON
       - name: Patch legacy Tesseract Gradle repository
         shell: bash
         run: |
