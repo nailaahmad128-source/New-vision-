@@ -47,7 +47,7 @@ android {
         applicationId = "com.hameed.pdfmastertools"
         minSdk = 23
         targetSdk = 36
-        versionCode = 19
+        versionCode = flutterVersionCode
         versionName = flutterVersionName
         multiDexEnabled = true
         // Google's public test AdMob App ID by default, so the app builds
