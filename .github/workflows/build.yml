@@ -71,14 +71,34 @@ jobs:
         run: flutter pub get
 
       - name: Patch legacy Tesseract Gradle repository
+        shell: bash
         run: |
-          TESSERACT_GRADLE="$HOME/.pub-cache/hosted/pub.dev/flutter_tesseract_ocr-0.4.31/android/build.gradle"
-          if [ -f "$TESSERACT_GRADLE" ]; then
-            sed -i 's/jcenter()/mavenCentral()/g' "$TESSERACT_GRADLE"
-          else
-            echo "Tesseract Gradle file not found at expected path"
-            exit 1
-          fi
+          set -euo pipefail
+          CONFIG=".dart_tool/package_config.json"
+          test -f "$CONFIG" || { echo "::error::Package config not found"; exit 1; }
+
+          TESSERACT_GRADLE="$(python3 - <<'PYCONFIG'
+          import json
+          from pathlib import Path
+          config = json.loads(Path(".dart_tool/package_config.json").read_text())
+          package = next((p for p in config["packages"] if p["name"] == "flutter_tesseract_ocr"), None)
+          if not package:
+              raise SystemExit("flutter_tesseract_ocr package not found")
+          root = (Path(".dart_tool") / package["rootUri"]).resolve()
+          android = root / "android"
+          for name in ("build.gradle", "build.gradle.kts"):
+              candidate = android / name
+              if candidate.is_file():
+                  print(candidate)
+                  break
+          else:
+              raise SystemExit("Tesseract Android Gradle file not found")
+          PYCONFIG
+          )"
+
+          echo "Patching: $TESSERACT_GRADLE"
+          sed -i 's/jcenter()/mavenCentral()/g' "$TESSERACT_GRADLE"
+          echo "Tesseract Gradle repository check completed."
 
       - name: Flutter Analyze
         continue-on-error: true
