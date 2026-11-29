@@ -28,10 +28,14 @@ if (hasReleaseSigning) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
-extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
+android {
     namespace = "com.hameed.pdfmastertools"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17.toString()
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -88,12 +92,6 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-    }
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
