@@ -26,8 +26,10 @@ jobs:
         with:
           channel: stable
           flutter-version: '3.38.1'
-          cache: false      - name: Show Flutter Version
-        run: flutter --version
+          cache: false
+
+      - name: Show Flutter Version
+                run: flutter --version
 
       - name: Configure Android release signing
         env:
